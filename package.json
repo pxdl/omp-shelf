@@ -1,0 +1,102 @@
+{
+  "name": "omp-shelf",
+  "version": "0.1.0",
+  "description": "Stash drafts and manage saved prompts in oh-my-pi (omp): searchable across sessions and projects.",
+  "type": "module",
+  "license": "MIT",
+  "author": "pxdl",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pxdl/omp-shelf.git"
+  },
+  "homepage": "https://github.com/pxdl/omp-shelf#readme",
+  "bugs": {
+    "url": "https://github.com/pxdl/omp-shelf/issues"
+  },
+  "keywords": [
+    "omp",
+    "oh-my-pi",
+    "omp-plugin",
+    "stash",
+    "drafts",
+    "prompts"
+  ],
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "omp": {
+    "extensions": [
+      "./src/index.ts"
+    ],
+    "settings": {
+      "stashKey": {
+        "type": "string",
+        "default": "ctrl+shift+s",
+        "description": "Shortcut that stashes the input box (restart omp after changing)"
+      },
+      "restoreKey": {
+        "type": "string",
+        "default": "ctrl+shift+r",
+        "description": "Shortcut that restores the only draft, or opens the shelf when there are several (restart omp after changing)"
+      },
+      "layout": {
+        "type": "enum",
+        "values": ["tabs", "separate"],
+        "default": "tabs",
+        "description": "tabs: one picker with Drafts and Prompts tabs. separate: /shelf shows drafts, /prompts shows prompts"
+      },
+      "defaultScope": {
+        "type": "enum",
+        "values": ["session", "project", "all"],
+        "default": "project",
+        "description": "Which drafts and prompts the picker shows first (Tab cycles)"
+      },
+      "autoRestore": {
+        "type": "boolean",
+        "default": true,
+        "description": "After you send a message, put the draft you stashed in this session back into the input box"
+      },
+      "captureCleared": {
+        "type": "boolean",
+        "default": true,
+        "description": "Save drafts cleared with Ctrl+C to the shelf"
+      },
+      "widget": {
+        "type": "boolean",
+        "default": true,
+        "description": "Show the newest draft and the draft count above the input box"
+      },
+      "maxDrafts": {
+        "type": "number",
+        "default": 50,
+        "min": 1,
+        "max": 1000,
+        "description": "Drafts kept on the shelf; the oldest are dropped"
+      }
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "peerDependencies": {
+    "@oh-my-pi/pi-coding-agent": "*",
+    "@oh-my-pi/pi-tui": "*"
+  },
+  "peerDependenciesMeta": {
+    "@oh-my-pi/pi-coding-agent": {
+      "optional": true
+    },
+    "@oh-my-pi/pi-tui": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@oh-my-pi/pi-coding-agent": "19.2.1",
+    "@oh-my-pi/pi-tui": "19.2.1",
+    "@types/bun": "latest",
+    "typescript": "^5.9.0"
+  }
+}
