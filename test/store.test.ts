@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { splitFrontmatter, writePromptFile } from "../src/prompts.ts";
-import { addDraft, emptyShelf, listDrafts, ShelfStore, takeAutoRestore } from "../src/store.ts";
+import { addDraft, emptyShelf, listDrafts, portableText, ShelfStore, takeAutoRestore } from "../src/store.ts";
 
 const here = { cwd: "/p/a", sessionId: "s1" };
 const draft = (text: string, extra: object = {}) => ({ text, origin: "stash" as const, ...here, ...extra });
@@ -38,6 +38,16 @@ test("auto-restore takes this session's newest flagged draft once", () => {
 	expect(takeAutoRestore(data, here)?.text).toBe("new");
 	expect(takeAutoRestore(data, here)).toBeUndefined();
 	expect(data.drafts.map(d => d.text)).toEqual(["old", "theirs"]);
+});
+
+test("skill chips become /skill: tokens; attachment chips are refused", () => {
+	expect(portableText("use ✦ humanizer and \uF0EB team/review-pr.v2 then SK ponytail")).toBe(
+		"use /skill:humanizer and /skill:team/review-pr.v2 then /skill:ponytail",
+	);
+	expect(portableText("TASK done, plain #3 text")).toBe("TASK done, plain #3 text");
+	for (const chip of ["📄 #1", "📷 #2", "\uF15C #1", "img #1", "🔒 #token"]) {
+		expect(portableText(`look at ${chip} please`)).toBeUndefined();
+	}
 });
 
 test("store refuses to overwrite a corrupt file", () => {

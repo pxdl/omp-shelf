@@ -44,6 +44,19 @@ export interface Here {
 
 export const emptyShelf = (): ShelfData => ({ version: 1, drafts: [], prompts: [] });
 
+// omp's extension API reads the input box as display text: chips arrive as their labels (any symbol preset).
+const SKILL_CHIP = /(?:✦|\uF0EB|(?<![A-Za-z])SK) ((?:[\w-]+\/)?[\w-]+(?:\.[\w-]+)*)(?![\w-])/gu;
+const ATTACHMENT_CHIP = /(?:📷|🎬|🎵|📄|🔒|[\uF03E\uF008\uF001\uF15C\uF023]|\b(?:img|vid|aud|txt|sec)) #\w/u;
+
+/**
+ * Input-box text that survives a restore: skill chips become `/skill:name`, which omp turns back into a
+ * chip when the prompt is sent. Undefined when it holds pastes, images, audio or secrets, whose content
+ * the extension API does not expose.
+ */
+export function portableText(text: string): string | undefined {
+	return ATTACHMENT_CHIP.test(text) ? undefined : text.replace(SKILL_CHIP, "/skill:$1");
+}
+
 export function draftInScope(draft: Draft, scope: Scope, here: Here): boolean {
 	if (scope === "all") return true;
 	if (scope === "project") return draft.cwd === here.cwd;

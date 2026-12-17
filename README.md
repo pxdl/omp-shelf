@@ -24,7 +24,7 @@ Requires omp 19.2 or later. Restart omp (or run `/reload`) afterwards.
 - A line above the input box shows the newest draft and how many are shelved for this project.
 - Drafts are saved on disk and survive restarts. The same text is kept once per project, and the oldest are dropped past `maxDrafts`.
 
-Only text is shelved. Images attached to a draft are not.
+Only text is shelved: omp's extension API reads the input box as plain text. Skill chips are kept as `/skill:name` and turn back into chips once you edit or send the draft. Mention chips (`pr://`, `agent://` and the like) keep only their label, so the link is lost. A draft with a pasted block, image, audio or secret chip is not stashed; the input box is left as is, and omp's own `Ctrl+C` then `Up` recall still keeps it whole.
 
 ## Saved prompts
 

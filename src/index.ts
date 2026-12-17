@@ -19,6 +19,7 @@ import {
 	type Here,
 	listDrafts,
 	matches,
+	portableText,
 	promptInScope,
 	removeDraft,
 	type Scope,
@@ -120,11 +121,25 @@ export default async function shelf(pi: ExtensionAPI) {
 			),
 		);
 
-	/** Puts `text` in the input box; text already there goes on the shelf first. */
-	const restore = (ctx: ExtensionContext, text: string) => {
-		const current = ctx.ui.getEditorText();
+	/** The input box as storable text; undefined (after a warning unless `quiet`) when it holds attachments. */
+	const readEditor = (ctx: ExtensionContext, quiet = false): string | undefined => {
+		const text = portableText(ctx.ui.getEditorText());
+		if (text === undefined && !quiet) {
+			ctx.ui.notify(
+				"Shelf: the input box has a pasted block, image, audio or secret, which can't be shelved. Left it as is.",
+				"warning",
+			);
+		}
+		return text;
+	};
+
+	/** Puts `text` in the input box; text already there goes on the shelf first. False when that text can't be shelved. */
+	const restore = (ctx: ExtensionContext, text: string): boolean => {
+		const current = readEditor(ctx);
+		if (current === undefined) return false;
 		if (current.trim()) stash(ctx, current, "stash", false);
 		ctx.ui.setEditorText(text);
+		return true;
 	};
 
 	const promptItems = (ctx: ExtensionContext, scope: Scope, query: string): PromptItem[] => {
@@ -184,8 +199,7 @@ export default async function shelf(pi: ExtensionAPI) {
 			if (!draft && action !== "clear") return state.tab;
 			const handlers: Partial<Record<Action, () => Promise<Tab | undefined> | Tab | undefined>> = {
 				take: () => {
-					attempt(ctx, () => store.update(data => removeDraft(data, draft!.id)));
-					restore(ctx, draft!.text);
+					if (restore(ctx, draft!.text)) attempt(ctx, () => store.update(data => removeDraft(data, draft!.id)));
 					return undefined;
 				},
 				copy: () => {
@@ -229,7 +243,9 @@ export default async function shelf(pi: ExtensionAPI) {
 		}
 
 		if (action === "new") {
-			const text = ctx.ui.getEditorText().trim() ? ctx.ui.getEditorText() : await ctx.ui.editor("New prompt");
+			const typed = readEditor(ctx);
+			if (typed === undefined) return "prompts";
+			const text = typed.trim() ? typed : await ctx.ui.editor("New prompt");
 			if (!text?.trim()) return "prompts";
 			const name = await ctx.ui.input("Prompt name");
 			if (name?.trim()) {
@@ -339,7 +355,8 @@ export default async function shelf(pi: ExtensionAPI) {
 	pi.registerShortcut(settings.stashKey as Shortcut, {
 		description: "Stash the input box on the shelf",
 		handler: ctx => {
-			const text = ctx.ui.getEditorText();
+			const text = readEditor(ctx);
+			if (text === undefined) return;
 			if (!text.trim()) return ctx.ui.notify("Nothing to stash.", "info");
 			if (stash(ctx, text, "stash", true)) ctx.ui.setEditorText("");
 		},
@@ -350,15 +367,15 @@ export default async function shelf(pi: ExtensionAPI) {
 		handler: async ctx => {
 			const drafts = listDrafts(store.read(), settings.defaultScope, here(ctx));
 			if (drafts.length !== 1) return openShelf(ctx, tabs, "drafts");
-			attempt(ctx, () => store.update(data => removeDraft(data, drafts[0]!.id)));
-			restore(ctx, drafts[0]!.text);
+			if (restore(ctx, drafts[0]!.text)) attempt(ctx, () => store.update(data => removeDraft(data, drafts[0]!.id)));
 		},
 	});
 
 	pi.registerCommand("stash", {
 		description: "Stash the input box (or the given text) on the shelf",
 		handler: async (args, ctx) => {
-			const text = args || ctx.ui.getEditorText();
+			const text = args || readEditor(ctx);
+			if (text === undefined) return;
 			if (!text.trim()) return ctx.ui.notify("Nothing to stash.", "info");
 			if (stash(ctx, text, "stash", true) && !args) ctx.ui.setEditorText("");
 		},
@@ -384,9 +401,10 @@ export default async function shelf(pi: ExtensionAPI) {
 		if (!ctx.hasUI || !settings.captureCleared) return;
 		stopCapture = ctx.ui.onTerminalInput(data => {
 			if (!CTRL_C.test(data)) return undefined;
-			const text = ctx.ui.getEditorText();
+			// omp's own Up-arrow recall keeps a cleared draft's attachments; the shelf skips those drafts.
+			const text = readEditor(ctx, true);
 			// Only a Ctrl+C that actually cleared the input box counts (not one that closed a dialog).
-			if (text.trim()) {
+			if (text?.trim()) {
 				setTimeout(() => {
 					if (ctx.ui.getEditorText() === "") stash(ctx, text, "cleared", false);
 				}, 50);
